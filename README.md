@@ -10,13 +10,17 @@
 
 ## O que já funciona
 
-| Método | Rota | O que faz |
-|---|---|---|
-| `GET` | `/anuncios` | Lista anúncios. Filtros opcionais: `?tipo=TROCA\|VENDA\|DOACAO` e `?busca=livro` |
-| `GET` | `/anuncios/{id}` | Detalhe de um anúncio |
-| `POST` | `/anuncios` | Cria um anúncio |
-| `PUT` | `/anuncios/{id}` | Edita um anúncio |
-| `DELETE` | `/anuncios/{id}` | Remove um anúncio |
+| Método | Rota | Login? | O que faz |
+|---|---|---|---|
+| `POST` | `/auth/cadastro` | não | Cria a conta do estudante |
+| `POST` | `/auth/login` | não | Devolve um token JWT válido por 2 horas |
+| `GET` | `/anuncios` | não | Lista anúncios. Filtros opcionais: `?tipo=TROCA\|VENDA\|DOACAO` e `?busca=livro` |
+| `GET` | `/anuncios/{id}` | não | Detalhe de um anúncio |
+| `POST` | `/anuncios` | sim | Cria um anúncio em nome de quem está logado |
+| `PUT` | `/anuncios/{id}` | sim, dono | Edita um anúncio |
+| `DELETE` | `/anuncios/{id}` | sim, dono | Remove um anúncio |
+
+Nas rotas com login, envie o cabeçalho `Authorization: Bearer <token>`. No Swagger, use o botão **Authorize**.
 
 Documentação interativa (Swagger) em **`/docs`** com a aplicação rodando.
 
@@ -29,6 +33,10 @@ POST /anuncios
 
 ## Decisões de projeto
 
+- **Autenticação stateless com JWT** (Spring Security + OAuth2 Resource Server, HS256). O token carrega o id do estudante; a API não guarda sessão.
+- **Senha com BCrypt**, nunca em texto puro. O login devolve a mesma mensagem para e-mail inexistente e senha errada, para não revelar quem tem conta.
+- **Só o dono edita ou remove** o próprio anúncio (403 para os outros).
+
 - **Dinheiro em centavos, como inteiro.** R$ 45,00 é `4500`. Nada de `double` para valor monetário.
 - **Regra de preço em duas camadas:** só anúncio de venda tem preço. O serviço valida e o banco garante com uma `CHECK constraint`.
 - **Banco versionado com Flyway.** O Hibernate só valida o esquema (`ddl-auto=validate`), nunca altera tabela sozinho.
@@ -37,7 +45,7 @@ POST /anuncios
 
 ## Tecnologias
 
-Java 21 · Spring Boot 4 · Spring Data JPA · Bean Validation · PostgreSQL 16 · Flyway · springdoc-openapi (Swagger) · JUnit 5 + MockMvc + H2 · Docker Compose · GitHub Actions
+Java 21 · Spring Boot 4 · Spring Security + JWT · Spring Data JPA · Bean Validation · PostgreSQL 16 · Flyway · springdoc-openapi (Swagger) · JUnit 5 + MockMvc + H2 · Docker Compose · GitHub Actions
 
 ## Como rodar
 
@@ -52,6 +60,8 @@ docker compose up -d      # sobe o PostgreSQL
 
 Abra http://localhost:8080/docs para testar as rotas pelo navegador.
 
+> Em produção, defina a variável `JWT_SEGREDO` com pelo menos 32 caracteres aleatórios. O valor padrão do `application.properties` serve só para desenvolvimento.
+
 ### Testes
 
 ```bash
@@ -64,15 +74,17 @@ Os testes sobem a aplicação inteira com um banco H2 em memória e testam a API
 
 ```
 src/main/java/br/com/trocai/api/
-├── anuncio/   # entidade, repositório, serviço, controller e DTOs de anúncios
-└── erro/      # exceções e tratamento global de erros
+├── anuncio/     # entidade, repositório, serviço, controller e DTOs de anúncios
+├── estudante/   # entidade e repositório de estudantes
+├── seguranca/   # cadastro, login, geração do JWT e regras de acesso
+└── erro/        # exceções e tratamento global de erros
 src/main/resources/db/migration/   # migrações do Flyway
 ```
 
 ## Próximos passos
 
-- [ ] Cadastro e login de estudantes com Spring Security + JWT
-- [ ] Cada anúncio pertencer a um estudante (só o dono edita ou remove)
+- [x] Cadastro e login de estudantes com Spring Security + JWT
+- [x] Cada anúncio pertencer a um estudante (só o dono edita ou remove)
 - [ ] Paginação na listagem
 - [ ] Ligar o front-end do Trocaí a esta API
 
@@ -83,6 +95,7 @@ src/main/resources/db/migration/   # migrações do Flyway
 
 **REST API for [Trocaí](https://github.com/arthuroliveira-ctrl/trocai)**, a marketplace where university students trade, sell or donate books and study materials.
 
+- Sign-up and login with Spring Security, BCrypt and stateless JWT; only the owner can edit or delete a listing.
 - CRUD for listings with filters by type and title search.
 - Java 21, Spring Boot 4, Spring Data JPA, PostgreSQL, Flyway migrations, Swagger docs at `/docs`.
 - Money stored as integer cents; price rule enforced in the service and by a database constraint.

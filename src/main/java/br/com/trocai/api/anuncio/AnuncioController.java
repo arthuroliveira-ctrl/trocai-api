@@ -1,9 +1,12 @@
 package br.com.trocai.api.anuncio;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,19 +39,29 @@ public class AnuncioController {
     }
 
     @PostMapping
-    public ResponseEntity<AnuncioResponse> criar(@Valid @RequestBody AnuncioRequest req) {
-        AnuncioResponse criado = service.criar(req);
+    @SecurityRequirement(name = "bearer")
+    public ResponseEntity<AnuncioResponse> criar(@Valid @RequestBody AnuncioRequest req,
+                                                 @AuthenticationPrincipal Jwt jwt) {
+        AnuncioResponse criado = service.criar(req, idDo(jwt));
         return ResponseEntity.created(URI.create("/anuncios/" + criado.id())).body(criado);
     }
 
     @PutMapping("/{id}")
-    public AnuncioResponse atualizar(@PathVariable Long id, @Valid @RequestBody AnuncioRequest req) {
-        return service.atualizar(id, req);
+    @SecurityRequirement(name = "bearer")
+    public AnuncioResponse atualizar(@PathVariable Long id, @Valid @RequestBody AnuncioRequest req,
+                                     @AuthenticationPrincipal Jwt jwt) {
+        return service.atualizar(id, req, idDo(jwt));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> remover(@PathVariable Long id) {
-        service.remover(id);
+    @SecurityRequirement(name = "bearer")
+    public ResponseEntity<Void> remover(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        service.remover(id, idDo(jwt));
         return ResponseEntity.noContent().build();
+    }
+
+    /** O "subject" do token é o id do estudante (ver TokenService). */
+    private static Long idDo(Jwt jwt) {
+        return Long.valueOf(jwt.getSubject());
     }
 }

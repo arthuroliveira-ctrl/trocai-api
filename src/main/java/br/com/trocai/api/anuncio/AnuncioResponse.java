@@ -9,10 +9,12 @@ public record AnuncioResponse(
         String descricao,
         TipoAnuncio tipo,
         Integer precoCentavos,
-        OffsetDateTime criadoEm) {
+        OffsetDateTime criadoEm,
+        Long donoId) {
 
     static AnuncioResponse de(Anuncio a) {
         return new AnuncioResponse(a.getId(), a.getTitulo(), a.getDescricao(),
-                a.getTipo(), a.getPrecoCentavos(), a.getCriadoEm());
+                a.getTipo(), a.getPrecoCentavos(), a.getCriadoEm(),
+                a.getDono() == null ? null : a.getDono().getId());
     }
 }
